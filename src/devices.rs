@@ -89,25 +89,21 @@ fn load_device_profiles() -> Vec<DeviceProfile> {
 }
 
 /// Picks the descriptor that matches `profile` out of a batch returned by
-/// `OpenSCQ30Session::list_devices`: by MAC address when one is configured, otherwise by
-/// the profile's expected Bluetooth name.
+/// `OpenSCQ30Session::list_devices`. The profile's expected Bluetooth name always has to match,
+/// since it is what identifies the model; a configured MAC address only narrows down which
+/// device of that name is used.
 pub fn find_matching_descriptor(
     descriptors: &[ConnectionDescriptor],
     profile: &DeviceProfile,
     configured_mac: Option<macaddr::MacAddr6>,
 ) -> Option<ConnectionDescriptor> {
-    if let Some(configured_mac) = configured_mac {
-        return descriptors
-            .iter()
-            .find(|descriptor| descriptor.mac_address == configured_mac)
-            .cloned();
-    }
     descriptors
         .iter()
         .find(|descriptor| {
             descriptor
                 .name
                 .eq_ignore_ascii_case(&profile.bluetooth_name)
+                && configured_mac.is_none_or(|mac| descriptor.mac_address == mac)
         })
         .cloned()
 }
@@ -148,17 +144,30 @@ mod tests {
     }
 
     #[test]
-    fn ignores_name_when_mac_is_configured() {
+    fn configured_mac_picks_between_devices_of_the_same_name() {
         let profile = liberty_4_pro();
         let configured_mac = "11:22:33:44:55:66".parse().unwrap();
         let descriptors = vec![
             descriptor("soundcore Liberty 4 Pro", "AA:BB:CC:DD:EE:FF"),
-            descriptor("some other name", "11:22:33:44:55:66"),
+            descriptor("soundcore Liberty 4 Pro", "11:22:33:44:55:66"),
         ];
 
         let found = find_matching_descriptor(&descriptors, profile, Some(configured_mac));
 
         assert_eq!(found, Some(descriptors[1].clone()));
+    }
+
+    #[test]
+    fn configured_mac_does_not_override_the_name_when_picking_a_profile() {
+        let configured_mac = "11:22:33:44:55:66".parse().unwrap();
+        let descriptors = vec![descriptor("soundcore Liberty 4 Pro", "11:22:33:44:55:66")];
+
+        // Same walk as `find_target_device`: the first profile with a match wins.
+        let picked = DEVICE_PROFILES.iter().find(|profile| {
+            find_matching_descriptor(&descriptors, profile, Some(configured_mac)).is_some()
+        });
+
+        assert_eq!(picked, Some(liberty_4_pro()));
     }
 
     #[test]

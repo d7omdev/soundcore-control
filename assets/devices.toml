@@ -18,8 +18,7 @@
 # device::initialize_ambient_level). Default to `false` for anything unverified.
 
 # Not supported by openscq30-lib; the state packet matches A3949 (P20i) except for the button
-# section (1 byte per button), so daily/button controls are hidden. Must come before any
-# entry that could match by MAC alone (SOUNDCORE_CONTROL_MAC).
+# section (1 byte per button), so daily/button controls are hidden.
 [[device]]
 model = "SoundcoreA3949"
 bluetooth_name = "soundcore K20i"

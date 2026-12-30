@@ -169,7 +169,7 @@ async fn run_device(
 }
 
 /// Tries each known device profile in turn, querying BlueZ for devices of that model until
-/// one matches (by configured MAC address, or by the profile's expected Bluetooth name).
+/// one matches the profile's expected Bluetooth name (and the configured MAC address, if any).
 async fn find_target_device(
     session: &OpenSCQ30Session,
 ) -> Result<(ConnectionDescriptor, &'static DeviceProfile)> {
@@ -185,14 +185,17 @@ async fn find_target_device(
         }
     }
 
-    if let Some(mac_address) = configured_mac {
-        return Err(anyhow!("configured device {mac_address} is not connected"));
-    }
     let supported = DEVICE_PROFILES
         .iter()
         .map(|profile| profile.display_name.as_str())
         .collect::<Vec<_>>()
         .join(", ");
+    if let Some(mac_address) = configured_mac {
+        return Err(anyhow!(
+            "configured device {mac_address} is not connected or is not one of the supported \
+             models: {supported}"
+        ));
+    }
     Err(anyhow!(
         "No supported earbuds were found. Connect one of the following in Bluetooth settings, \
          then reopen the app: {supported}"
